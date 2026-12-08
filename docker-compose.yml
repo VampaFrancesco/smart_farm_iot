@@ -11,6 +11,18 @@ services:
       - mosquitto-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
 
+  nodered:
+    image: nodered/node-red:5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1880:1880"
+    environment:
+      - TZ=Europe/Rome
+    volumes:
+      - ./nodered:/data
+    depends_on:
+      - mosquitto
+
 volumes:
   mosquitto-data:
   mosquitto-log:

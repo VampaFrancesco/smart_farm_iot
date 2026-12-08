@@ -96,3 +96,9 @@ logs/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Node-RED: file generati a runtime e credenziali
+nodered/node_modules/
+nodered/.config.*
+nodered/.*.backup
+nodered/flows_cred.json
