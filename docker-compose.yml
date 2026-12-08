@@ -23,6 +23,17 @@ services:
     depends_on:
       - mosquitto
 
+  influxdb:
+    image: influxdb:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8086:8086"
+    volumes:
+      - influxdb-data:/var/lib/influxdb2
+      - influxdb-config:/etc/influxdb2
+
 volumes:
   mosquitto-data:
   mosquitto-log:
+  influxdb-data:
+  influxdb-config:
