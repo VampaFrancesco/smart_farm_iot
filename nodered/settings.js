@@ -348,6 +348,29 @@ module.exports = {
             metrics: false,
             /** Whether or not to include audit events in the log output */
             audit: false
+        },
+
+        file: {
+            level: "info",
+            metrics: false,
+            audit: false,
+            handler: function(settings) {
+                const fs = require('fs');
+                const path = require('path');
+                const logDir = path.join(__dirname, 'logs');
+                fs.mkdirSync(logDir, { recursive: true });
+                const stream = fs.createWriteStream(path.join(logDir, "node-red.log"), { flags: 'a' });
+                const levels = {10: "FATAL", 20: "ERROR", 30: "WARN", 40: "INFO", 50: "DEBUG", 60: "TRACE"};
+                return function(msg) {
+                    const time = new Date(msg.timestamp || Date.now()).toISOString();
+                    const level = levels[msg.level] || msg.level;
+                    const source = msg.type ? `[${msg.name ? ":" + msg.name : ""}] ` : "";
+                    const text = msg.msg instanceof Error ? msg.msg.stack
+                        : typeof msg.msg === "string" ? msg.msg
+                        : JSON.stringify(msg.msg);
+                    stream.write(`${time} ${level} ${source}${text}\n`);
+                }
+            }
         }
     },
 
