@@ -1,0 +1,5 @@
+user simulator
+topic write smartfarm/telemetry/#
+
+user nodered
+topic read smartfarm/telemetry/#

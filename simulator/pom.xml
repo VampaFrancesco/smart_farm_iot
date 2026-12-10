@@ -4,13 +4,14 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>it.univaq.disim.iot</groupId>
 	<artifactId>smartfarm</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.0.2</version>
 	<properties>
 		<maven.compiler.release>25</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<lombok.version>1.18.48</lombok.version>
 		<paho.version>1.2.5</paho.version>
 		<logback.version>1.6.8</logback.version>
+		<influxdb.version>6.6.0</influxdb.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -29,9 +30,25 @@
 			<artifactId>logback-classic</artifactId>
 			<version>${logback.version}</version>
 		</dependency>
+		<dependency>
+  <groupId>com.influxdb</groupId>
+  <artifactId>influxdb-client-java</artifactId>
+  <version>${influxdb.version}</version>
+</dependency>
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<resource>
+				<directory>config</directory>
+				<includes>
+					<include>simulator.properties</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
@@ -52,7 +69,7 @@
 				<artifactId>exec-maven-plugin</artifactId>
 				<version>3.8.0</version>
 				<configuration>
-					<mainClass>it.univaq.disim.iot.smartfarm.SimulatorApp</mainClass>
+					<mainClass>it.univaq.disim.iot.smartfarm.Runner</mainClass>
 				</configuration>
 			</plugin>
 		</plugins>

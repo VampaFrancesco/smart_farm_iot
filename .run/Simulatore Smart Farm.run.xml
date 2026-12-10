@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Simulatore Smart Farm" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="it.univaq.disim.iot.smartfarm.Runner" />
+    <module name="smartfarm" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/simulator" />
+    <option name="envFilePaths">
+      <option value="$PROJECT_DIR$/.env" />
+    </option>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

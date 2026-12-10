@@ -1,6 +1,6 @@
 # Smart Farm IoT
 
-Sistema di monitoraggio per un'azienda agricola con più appezzamenti (pomodoro, vite, mais, olivo) e una stazione meteo. I sensori sono simulati via software.
+Il progetto mira a monitorare un'azienda agricola con più appezzamenti (pomodoro, vite, mais, olivo) e una stazione meteo. La versione attuale simula una sonda di temperatura e consente di consultare le misure in Grafana.
 
 Progetto del corso Software Engineering for IoT, A.A. 2026/2027 — Francesco Vampa, Matteo Cardarelli.
 
@@ -8,25 +8,28 @@ Progetto del corso Software Engineering for IoT, A.A. 2026/2027 — Francesco Va
 
 ```
 Simulatore Java (sul PC) ──MQTT──► Mosquitto ──► Node-RED ──► InfluxDB ──► Grafana
-                                                     └──► notifiche
 ```
 
 | Componente | Dove gira | Ruolo |
 |---|---|---|
-| Simulatore Java 25 (Maven, Eclipse Paho) | Sul PC, da IDE o terminale | Simula sensori e meteo e comunica via MQTT |
-| Eclipse Mosquitto | Docker | Broker MQTT |
-| Node-RED | Docker | Validazione, elaborazione, soglie, scrittura su InfluxDB |
+| Simulatore Java 25 (Maven, Eclipse Paho) | Sul PC, da IDE o terminale | Pubblica una misura di temperatura ogni 5 secondi su `smartfarm/telemetry/test` |
+| Eclipse Mosquitto | Docker | Autentica i client e applica le ACL MQTT |
+| Node-RED | Docker | Riceve la telemetria MQTT e la scrive in InfluxDB |
 | InfluxDB 2 | Docker | Database time-series |
-| Grafana | Docker | Dashboard |
+| Grafana | Docker | Consulta la telemetria in Explore tramite la datasource InfluxDB preconfigurata |
 
 ## Struttura della repository
 
 ```
 docker-compose.yml        servizi Docker (Mosquitto, Node-RED, InfluxDB, Grafana)
-mosquitto/config/         configurazione del broker
+.env.example              modello per la configurazione locale
+README-SETUP.md           guida al primo avvio e alla verifica degli accessi
+grafana/provisioning/     configurazione della datasource InfluxDB
+mosquitto/config/         configurazione del broker e regole ACL
 nodered/                  flow e settings di Node-RED (montati in /data)
 simulator/                progetto Maven del simulatore
   config/                 configurazione del simulatore
+.run/                     configurazione di avvio del simulatore per IntelliJ IDEA
 .vscode/launch.json       configurazione di avvio del simulatore per VS Code
 ```
 
@@ -41,9 +44,13 @@ simulator/                progetto Maven del simulatore
 
 Le porte **1883, 1880, 8086 e 3000** del PC devono essere libere: vedi [Problemi comuni](#problemi-comuni).
 
-## 1. Avvio dei servizi (Docker Compose)
+## Primo avvio
 
-Dalla radice della repository:
+Segui la [guida al primo avvio](README-SETUP.md) per preparare `.env`, creare gli utenti MQTT prima di avviare Mosquitto, inizializzare InfluxDB e collegare Node-RED. La guida include la verifica della prima misura in Grafana.
+
+## Riavvio dei servizi (Docker Compose)
+
+Dopo aver completato il primo avvio, esegui questi comandi dalla radice della repository.
 
 ```powershell
 docker compose up -d
@@ -55,24 +62,19 @@ Tutti e quattro i servizi devono risultare `Up`.
 | Servizio | Indirizzo | Note |
 |---|---|---|
 | Mosquitto | `127.0.0.1:1883` | Broker MQTT |
-| Node-RED | http://localhost:1880 | Editor dei flow |
-| InfluxDB | http://localhost:8086 | Interfaccia web del database |
-| Grafana | http://localhost:3000 | Dashboard |
+| Node-RED | http://127.0.0.1:1880 | Editor dei flow |
+| InfluxDB | http://127.0.0.1:8086 | Interfaccia web del database |
+| Grafana | http://127.0.0.1:3000 | Esplorazione della telemetria |
 
 Le porte sono pubblicate solo su `127.0.0.1`: i servizi sono raggiungibili dal proprio PC, non dalla rete locale.
 
-### Primo avvio: configurazione iniziale
+## Avvio del simulatore Java
 
-Va fatta una sola volta: dati e utenti restano nei volumi Docker.
+Il simulatore gira sul PC. Prima di avviarlo, verifica che Mosquitto sia in esecuzione e che l'utente MQTT `simulator` sia configurato.
 
-- **InfluxDB**: aprire http://localhost:8086 → *Get Started* e compilare con username `admin`, una password personale, organization `smartfarm` e bucket `smartfarm`. Salvare password e *operator token* in un luogo sicuro, **mai nella repository**.
-- **Grafana**: accedere a http://localhost:3000 con `admin` / `admin` e scegliere una nuova password quando viene richiesta.
+**Da IntelliJ IDEA**, apri la radice della repository, sincronizza il progetto Maven e avvia **Simulatore Smart Farm**. Questa configurazione carica il file `.env` della radice. Inserisci in `MQTT_USERNAME` e `MQTT_PASSWORD` le credenziali MQTT del simulatore.
 
-## 2. Avvio del simulatore Java
-
-Il simulatore **non** gira in Docker: si compila e si avvia sul PC. Richiede che Mosquitto sia già avviato (passo 1).
-
-**Da terminale**, dalla cartella `simulator/`:
+**Da terminale**, dalla radice della repository, con `MQTT_USERNAME` e `MQTT_PASSWORD` esportate nell’ambiente.
 
 ```powershell
 cd simulator
@@ -81,7 +83,7 @@ mvn compile exec:java
 
 **Da VS Code**: pannello *Run and Debug* (Ctrl+Shift+D) → configurazione **"Simulatore Smart Farm"** → ▶.
 
-In entrambi i casi la console deve mostrare `Connesso al broker MQTT`. Per fermarlo: **Ctrl+C** nel terminale, oppure il pulsante ⏹ in VS Code. Il simulatore si disconnette in modo pulito.
+All'avvio, la console mostra `Connessione MQTT attiva` e le misure pubblicate. Usa **Ctrl+C** nel terminale o il pulsante di arresto dell'IDE per fermare il simulatore.
 
 ### Configurazione
 
@@ -92,7 +94,7 @@ Il file `simulator/config/simulator.properties` viene letto all'avvio:
 | `mqtt.broker.url` | `tcp://127.0.0.1:1883` | Indirizzo del broker (porta pubblicata da Docker) |
 | `mqtt.client.id` | `smartfarm-simulator` | Identificativo del client: deve essere unico sul broker |
 
-Il percorso è relativo alla cartella `simulator/`. Si può passare un file diverso come primo argomento del programma.
+Maven include questo file tra le risorse del simulatore. L’avvio standard usa la copia compilata. Si può passare un altro file come primo argomento.
 
 ## Arresto
 
@@ -139,20 +141,15 @@ Fermare il programma o container che la occupa, poi rilanciare `docker compose u
 
 **`no configuration file provided: not found`.** Il comando `docker compose` è stato lanciato fuori dalla radice della repository, dove si trova `docker-compose.yml`.
 
-**Il simulatore scrive `Connessione a ... non riuscita`.** Mosquitto non è avviato o non risponde: controllare `docker compose ps` e `docker compose logs mosquitto`.
+**Il simulatore non si connette a Mosquitto.** Controlla `docker compose ps`, `docker compose logs mosquitto` e le credenziali MQTT del simulatore.
 
-**Il simulatore scrive `Impossibile leggere la configurazione`.** Il programma è stato avviato da una cartella diversa da `simulator/`. Da terminale, spostarsi in `simulator/`; da VS Code, usare la configurazione "Simulatore Smart Farm", che imposta la cartella corretta.
+**Il simulatore scrive `Risorsa simulator.properties mancante`.** Verifica che `simulator/config/simulator.properties` esista, poi sincronizza Maven e ricompila il modulo.
 
 **Un container resta in `Restarting`.** Di solito c'è un errore nel file di configurazione: `docker compose logs <servizio>` indica file e riga.
 
-## Note per le storie successive
+## Stato delle funzionalità
 
-Lo stato attuale corrisponde alla US-01 (avvio del sistema). Restano aperti, a cura delle rispettive storie:
-
-- **US-02**:
-  - Mosquitto accetta connessioni anonime (`allow_anonymous true`);
-  - il setup di InfluxDB è manuale e senza `.env`;
-  - Grafana non ha ancora un data source;
-  - Node-RED segnala che le credenziali dei flow sono cifrate con una chiave generata automaticamente (opzione `credentialSecret`).
-- **US-03**: anagrafica di campi e sensori.
-- **US-04**: pubblicazione della telemetria. Il simulatore per ora si collega al broker senza pubblicare.
+- **US-01** comprende lo stack Docker Compose e l'avvio del simulatore sul PC.
+- **US-02** comprende autenticazione e ACL MQTT, token InfluxDB separati per scrittura e lettura e una chiave per cifrare le credenziali di Node-RED. La [guida al primo avvio](README-SETUP.md) descrive i controlli di accesso.
+- **US-03** prevede l'anagrafica dei campi e dei sensori, ancora da implementare.
+- **US-04** comprende la telemetria della sonda simulata `temp-01`, consultabile in Grafana. Riavviare Node-RED può registrare di nuovo l'ultima misura con un nuovo orario.

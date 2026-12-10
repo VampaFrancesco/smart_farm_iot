@@ -6,5 +6,214 @@
         "disabled": false,
         "info": "",
         "env": []
+    },
+    {
+        "id": "1d5121f990e94f5e",
+        "type": "mqtt-broker",
+        "name": "Mosquitto",
+        "broker": "mosquitto",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "f6da9b66cc4462c6",
+        "type": "mqtt-broker",
+        "name": "nodered",
+        "broker": "mosquitto",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "f55af4d86c1530d2",
+        "type": "function",
+        "z": "39e372675a294036",
+        "name": "esempio_get_token",
+        "func": "const token = env.get(\"INFLUXDB_NODERED_TOKEN\");\nif (!token) {\n    node.error(\"Manca INFLUXDB_NODERED_TOKEN\");\n    return null;\n}\n\nmsg.headers = {\n    Authorization: `Token ${token}`,\n    \"Content-Type\": \"text/plain; charset=utf-8\"\n};\nconst { sensorId, temperature } = msg.payload;\nmsg.payload = `telemetry,sensorId=${sensorId} temperature=${temperature}`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 570,
+        "y": 180,
+        "wires": [
+            [
+                "ecd71829a68098cc"
+            ]
+        ]
+    },
+    {
+        "id": "c9f31407551d88de",
+        "type": "mqtt in",
+        "z": "39e372675a294036",
+        "name": "",
+        "topic": "smartfarm/telemetry/test",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "1d5121f990e94f5e",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 470,
+        "y": 340,
+        "wires": [
+            [
+                "f55af4d86c1530d2",
+                "8bcf85312e7375a5"
+            ]
+        ]
+    },
+    {
+        "id": "4283eb6756ab15c9",
+        "type": "debug",
+        "z": "39e372675a294036",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "statusCode",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 740,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "ecd71829a68098cc",
+        "type": "http request",
+        "z": "39e372675a294036",
+        "name": "",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://influxdb:8086/api/v2/write?org=smartfarm&bucket=smartfarm",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 730,
+        "y": 240,
+        "wires": [
+            [
+                "4283eb6756ab15c9"
+            ]
+        ]
+    },
+    {
+        "id": "8bcf85312e7375a5",
+        "type": "debug",
+        "z": "39e372675a294036",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 540,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "971b92e518c25a0d",
+        "type": "inject",
+        "z": "39e372675a294036",
+        "name": "Test not read",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "smartfarm/telemetry/us02-test",
+        "payload": "24",
+        "payloadType": "num",
+        "x": 230,
+        "y": 700,
+        "wires": [
+            [
+                "18e725fcbf77e062"
+            ]
+        ]
+    },
+    {
+        "id": "18e725fcbf77e062",
+        "type": "mqtt out",
+        "z": "39e372675a294036",
+        "name": "",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "f6da9b66cc4462c6",
+        "x": 530,
+        "y": 700,
+        "wires": []
     }
 ]
