@@ -1,0 +1,81 @@
+{
+    "farm": {
+        "id": "demo-farm",
+        "name": "Azienda Agricola Demo",
+        "location": {"lat": 42.3500, "lon": 13.4000},
+        "weatherStation": {
+            "sensors": [
+                {"id": "weather-rain", "type": "rain"},
+                {"id": "weather-solar-radiation", "type": "solar_radiation"},
+                {"id": "weather-wind-speed", "type": "wind_speed"}
+            ]
+        }
+    },
+
+    "fields": [
+    {
+      "id": "field-tomato",
+      "name": "Campo dei pomodori",
+      "crop": "tomato",
+      "areaHa": 1.2,
+      "location": { "lat": 42.3512, "lon": 13.4021 },
+      "sensors": [
+        { "id": "tomato-soil-moisture-20", "type": "soil_moisture", "depthCm": 20 },
+        { "id": "tomato-soil-moisture-40", "type": "soil_moisture", "depthCm": 40 },
+        { "id": "tomato-soil-temperature", "type": "soil_temperature" },
+        { "id": "tomato-air-temperature", "type": "air_temperature" },
+        { "id": "tomato-air-humidity", "type": "air_humidity" },
+        { "id": "tomato-soil-ph", "type": "soil_ph" },
+        { "id": "tomato-soil-salinity", "type": "soil_salinity" }
+      ]
+    },
+    {
+      "id": "field-vine",
+      "name": "Vigneto",
+      "crop": "grapevine",
+      "areaHa": 2.5,
+      "location": { "lat": 42.3490, "lon": 13.4055 },
+      "sensors": [
+        { "id": "vine-soil-moisture-30", "type": "soil_moisture", "depthCm": 30 },
+        { "id": "vine-soil-moisture-60", "type": "soil_moisture", "depthCm": 60 },
+        { "id": "vine-soil-temperature", "type": "soil_temperature" },
+        { "id": "vine-air-temperature", "type": "air_temperature" },
+        { "id": "vine-air-humidity", "type": "air_humidity" },
+        { "id": "vine-soil-ph", "type": "soil_ph" },
+        { "id": "vine-soil-salinity", "type": "soil_salinity" }
+      ]
+    },
+    {
+      "id": "field-maize",
+      "name": "Campo di mais",
+      "crop": "maize",
+      "areaHa": 3.0,
+      "location": { "lat": 42.3478, "lon": 13.3987 },
+      "sensors": [
+        { "id": "maize-soil-moisture-20", "type": "soil_moisture", "depthCm": 20 },
+        { "id": "maize-soil-moisture-40", "type": "soil_moisture", "depthCm": 40 },
+        { "id": "maize-soil-temperature", "type": "soil_temperature" },
+        { "id": "maize-air-temperature", "type": "air_temperature" },
+        { "id": "maize-air-humidity", "type": "air_humidity" },
+        { "id": "maize-soil-ph", "type": "soil_ph" },
+        { "id": "maize-soil-salinity", "type": "soil_salinity" }
+      ]
+    },
+    {
+      "id": "field-olive",
+      "name": "Oliveto",
+      "crop": "olive",
+      "areaHa": 1.8,
+      "location": { "lat": 42.3525, "lon": 13.3960 },
+      "sensors": [
+        { "id": "olive-soil-moisture-30", "type": "soil_moisture", "depthCm": 30 },
+        { "id": "olive-soil-moisture-60", "type": "soil_moisture", "depthCm": 60 },
+        { "id": "olive-soil-temperature", "type": "soil_temperature" },
+        { "id": "olive-air-temperature", "type": "air_temperature" },
+        { "id": "olive-air-humidity", "type": "air_humidity" },
+        { "id": "olive-soil-ph", "type": "soil_ph" },
+        { "id": "olive-soil-salinity", "type": "soil_salinity" }
+      ]
+    }
+  ]
+}
