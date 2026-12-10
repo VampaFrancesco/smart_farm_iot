@@ -1,4 +1,4 @@
-# Java: compilazione e archivi generati
+# Java: build output and generated archives
 *.class
 *.jar
 *.war
@@ -8,7 +8,7 @@
 hs_err_pid*
 replay_pid*
 
-# Maven (mantieni il wrapper nel repository)
+# Maven (keep the wrapper in the repository)
 target/
 pom.xml.tag
 pom.xml.releaseBackup
@@ -25,7 +25,7 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 .gradletasknamecache
 
-# Altri strumenti Java
+# Other Java tools
 bin/
 out/
 .settings/
@@ -41,7 +41,7 @@ out/
 *.ipr
 *.iws
 
-# VS Code: conserva configurazioni condivisibili, escludi quelle locali
+# VS Code: keep shareable settings, exclude local ones
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
@@ -50,13 +50,13 @@ out/
 *.code-workspace
 .history/
 
-# Test, copertura e analisi
+# Tests, coverage and analysis
 coverage/
 *.exec
 .jacoco/
 .sonar/
 
-# IoT: build e dipendenze degli strumenti embedded
+# IoT: embedded tool builds and dependencies
 .pio/
 .piolibdeps/
 .arduinoIDE/
@@ -66,7 +66,7 @@ CMakeFiles/
 CMakeCache.txt
 compile_commands.json
 
-# Configurazioni locali e credenziali
+# Local configuration and credentials
 .env
 .env.*
 !.env.example
@@ -84,7 +84,7 @@ secrets.yaml
 secrets.yml
 credentials.json
 
-# Log, dati locali e file temporanei
+# Logs, local data and temporary files
 *.log
 logs/
 *.pid
@@ -97,7 +97,7 @@ logs/
 Thumbs.db
 Desktop.ini
 
-# Node-RED: file generati a runtime e credenziali
+# Node-RED: runtime-generated files and credentials
 nodered/node_modules/
 nodered/.config.*
 nodered/.*.backup

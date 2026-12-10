@@ -1,4 +1,4 @@
-package it.univaq.disim.iot.smartfarm.anagrafica;
+package it.univaq.disim.iot.smartfarm.registry;
 
 /** The farm */
 public record Farm(String id, String name, Location location, WeatherStation weatherStation) {

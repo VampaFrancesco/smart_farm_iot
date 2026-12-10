@@ -1,4 +1,4 @@
-package it.univaq.disim.iot.smartfarm.anagrafica;
+package it.univaq.disim.iot.smartfarm.registry;
 
 /** A sensor from the registry. depthCm is only valid for soil probes; otherwise, it is null */
 public record SensorDefinition(String id, String type, Integer depthCm) {

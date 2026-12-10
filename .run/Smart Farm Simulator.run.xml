@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Simulatore Smart Farm" type="Application" factoryName="Application">
+  <configuration default="false" name="Smart Farm Simulator" type="Application" factoryName="Application">
     <option name="MAIN_CLASS_NAME" value="it.univaq.disim.iot.smartfarm.Runner" />
     <module name="smartfarm" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/simulator" />

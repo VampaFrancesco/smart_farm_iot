@@ -9,22 +9,22 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 public class SimulatorMqttCallback implements MqttCallbackExtended {
 
     public void connectComplete(boolean reconnect, String serverURI){
-        log.info("Connessione MQTT attiva, Riconnessione: {}", reconnect);
+        log.info("MQTT connection active, Reconnecting: {}", reconnect);
     }
 
     @Override
     public void connectionLost(Throwable cause) {
-        log.warn("Connessione MQTT persa!!!", cause);
+        log.warn("MQTT connection lost!!!", cause);
     }
 
     @Override
     public void messageArrived(String topic, MqttMessage message) {
-        log.info("Ricevuto messaggio MQTT sul topic {}", topic);
+        log.info("Received MQTT message on topic {}", topic);
     }
 
     @Override
     public void deliveryComplete(IMqttDeliveryToken iMqttDeliveryToken) {
-        log.debug("Messaggio MQTT consegnato");
+        log.debug("MQTT message delivered");
 
     }
 }

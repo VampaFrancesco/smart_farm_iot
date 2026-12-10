@@ -1,8 +1,8 @@
-package it.univaq.disim.iot.smartfarm.anagrafica;
+package it.univaq.disim.iot.smartfarm.registry;
 
 import java.util.List;
 
-/** Contenuto completo di config/farm.json. */
+/** Full content of config/farm.json. */
 public record FarmConfig(Farm farm, List<Field> fields) {
 
     public FarmConfig {

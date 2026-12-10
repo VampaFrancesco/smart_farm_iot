@@ -1,4 +1,4 @@
-package it.univaq.disim.iot.smartfarm.anagrafica;
+package it.univaq.disim.iot.smartfarm.registry;
 
 import java.util.List;
 

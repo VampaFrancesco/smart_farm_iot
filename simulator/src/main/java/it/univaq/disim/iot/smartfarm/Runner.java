@@ -11,8 +11,8 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.paho.client.mqttv3.MqttException;
 
 import it.univaq.disim.iot.smartfarm.mqttconfig.MqttPublisher;
-import it.univaq.disim.iot.smartfarm.sensori.Sensor;
-import it.univaq.disim.iot.smartfarm.sensori.TemperatureSensorImpl;
+import it.univaq.disim.iot.smartfarm.sensors.Sensor;
+import it.univaq.disim.iot.smartfarm.sensors.TemperatureSensorImpl;
 
 public class Runner {
 
@@ -28,7 +28,7 @@ public class Runner {
                 ? Runner.class.getResourceAsStream("/simulator.properties")
                 : Files.newInputStream(Path.of(args[0]))) {
             if (input == null) {
-                throw new IOException("Risorsa simulator.properties mancante");
+                throw new IOException("Resource simulator.properties missing");
             }
             config.load(input);
         }
@@ -40,7 +40,7 @@ public class Runner {
         String username = System.getenv("MQTT_USERNAME");
         String password = System.getenv("MQTT_PASSWORD");
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
-            throw new IllegalStateException("Imposta MQTT_USERNAME e MQTT_PASSWORD");
+            throw new IllegalStateException("Set MQTT_USERNAME and MQTT_PASSWORD");
         }
 
         String brokerUrl = config.getProperty("mqtt.broker.url", "tcp://127.0.0.1:1883");
@@ -70,7 +70,7 @@ public class Runner {
                         && reason != MqttException.REASON_CODE_CONNECTION_LOST) {
                     throw e;
                 }
-                System.err.println("MQTT disconnesso. Lettura saltata, in attesa della riconnessione.");
+                System.err.println("MQTT disconnected. Skipped reading, waiting for reconnection.");
             }
             stop.await(5, TimeUnit.SECONDS);
         }

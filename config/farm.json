@@ -1,7 +1,7 @@
 {
     "farm": {
         "id": "demo-farm",
-        "name": "Azienda Agricola Demo",
+        "name": "Demo Farm",
         "location": {"lat": 42.3500, "lon": 13.4000},
         "weatherStation": {
             "sensors": [
@@ -15,7 +15,7 @@
     "fields": [
     {
       "id": "field-tomato",
-      "name": "Campo dei pomodori",
+      "name": "Tomato field",
       "crop": "tomato",
       "areaHa": 1.2,
       "location": { "lat": 42.3512, "lon": 13.4021 },
@@ -31,7 +31,7 @@
     },
     {
       "id": "field-vine",
-      "name": "Vigneto",
+      "name": "Vineyard",
       "crop": "grapevine",
       "areaHa": 2.5,
       "location": { "lat": 42.3490, "lon": 13.4055 },
@@ -47,7 +47,7 @@
     },
     {
       "id": "field-maize",
-      "name": "Campo di mais",
+      "name": "Maize field",
       "crop": "maize",
       "areaHa": 3.0,
       "location": { "lat": 42.3478, "lon": 13.3987 },
@@ -63,7 +63,7 @@
     },
     {
       "id": "field-olive",
-      "name": "Oliveto",
+      "name": "Olive grove",
       "crop": "olive",
       "areaHa": 1.8,
       "location": { "lat": 42.3525, "lon": 13.3960 },
