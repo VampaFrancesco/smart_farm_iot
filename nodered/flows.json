@@ -8,6 +8,14 @@
         "env": []
     },
     {
+        "id": "c7e46e54beff1f3e",
+        "type": "tab",
+        "label": "Farm registry",
+        "disabled": false,
+        "info": "Loads config/farm.json (fields and sensors, US-03) at start-up and shares it through the global context.",
+        "env": []
+    },
+    {
         "id": "1d5121f990e94f5e",
         "type": "mqtt-broker",
         "name": "Mosquitto",
@@ -73,8 +81,8 @@
         "id": "f55af4d86c1530d2",
         "type": "function",
         "z": "39e372675a294036",
-        "name": "esempio_get_token",
-        "func": "const token = env.get(\"INFLUXDB_NODERED_TOKEN\");\nif (!token) {\n    node.error(\"Manca INFLUXDB_NODERED_TOKEN\");\n    return null;\n}\n\nmsg.headers = {\n    Authorization: `Token ${token}`,\n    \"Content-Type\": \"text/plain; charset=utf-8\"\n};\nconst { sensorId, temperature } = msg.payload;\nmsg.payload = `telemetry,sensorId=${sensorId} temperature=${temperature}`;\nreturn msg;",
+        "name": "example_get_token",
+        "func": "const token = env.get(\"INFLUXDB_NODERED_TOKEN\");\nif (!token) {\n    node.error(\"Missing INFLUXDB_NODERED_TOKEN\");\n    return null;\n}\n\nmsg.headers = {\n    Authorization: `Token ${token}`,\n    \"Content-Type\": \"text/plain; charset=utf-8\"\n};\nconst { sensorId, temperature } = msg.payload;\nmsg.payload = `telemetry,sensorId=${sensorId} temperature=${temperature}`;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -214,6 +222,108 @@
         "broker": "f6da9b66cc4462c6",
         "x": 530,
         "y": 700,
+        "wires": []
+    },
+    {
+        "id": "5d3cae3777a48956",
+        "type": "comment",
+        "z": "c7e46e54beff1f3e",
+        "name": "Farm registry: config/farm.json, shared with the simulator",
+        "info": "The file is mounted read-only on /config (docker-compose.yml).\nAfter editing it, press the button of 'load at start-up' to reload it without restarting Node-RED.\n\nOther flows read:\n- global.get(\"farm\"): the whole registry\n- global.get(\"sensors\")[sensorId]: type, depthCm, position (field or weather), fieldId, fieldName, crop",
+        "x": 300,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "284c9733cf1528a4",
+        "type": "inject",
+        "z": "c7e46e54beff1f3e",
+        "name": "load at start-up",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 150,
+        "y": 120,
+        "wires": [
+            [
+                "0ae27901eb158871"
+            ]
+        ]
+    },
+    {
+        "id": "0ae27901eb158871",
+        "type": "file in",
+        "z": "c7e46e54beff1f3e",
+        "name": "read farm.json",
+        "filename": "/config/farm.json",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "utf8",
+        "allProps": false,
+        "x": 340,
+        "y": 120,
+        "wires": [
+            [
+                "3e6eeda0a8d5b162"
+            ]
+        ]
+    },
+    {
+        "id": "3e6eeda0a8d5b162",
+        "type": "json",
+        "z": "c7e46e54beff1f3e",
+        "name": "parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 510,
+        "y": 120,
+        "wires": [
+            [
+                "b91b3a9fa2d65872"
+            ]
+        ]
+    },
+    {
+        "id": "b91b3a9fa2d65872",
+        "type": "function",
+        "z": "c7e46e54beff1f3e",
+        "name": "validate and store registry",
+        "func": "// Validates the farm registry (config/farm.json, mounted read-only on /config)\n// and shares it with every flow through the global context:\n//   global \"farm\"    -> the whole registry, as written in the file\n//   global \"sensors\" -> sensorId -> { id, type, depthCm, position, fieldId, fieldName, crop }\n// Same rules as the simulator's FarmConfigLoader. If the file is invalid,\n// the previous registry stays in place and the errors are reported.\nconst ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;\nconst TYPE_PATTERN = /^[a-z0-9_]+$/;\n\nconst config = msg.payload;\nconst errors = [];\nconst sensors = {};\nconst fieldIds = new Set();\n\nconst isText = (value) => typeof value === \"string\" && value.trim() !== \"\";\nconst inRange = (value, limit) => typeof value === \"number\" && Math.abs(value) <= limit;\n\nfunction checkId(id, what) {\n    if (typeof id !== \"string\" || !ID_PATTERN.test(id)) {\n        errors.push(`Invalid ${what} id: '${id}' (allowed: lowercase letters, digits and single hyphens)`);\n    }\n}\n\nfunction checkLocation(location, owner) {\n    if (!location || !inRange(location.lat, 90) || !inRange(location.lon, 180)) {\n        errors.push(`Location missing or out of range for ${owner}`);\n    }\n}\n\nfunction addSensors(list, owner, placement) {\n    if (!Array.isArray(list) || list.length === 0) {\n        errors.push(`No sensors defined for ${owner}`);\n        return;\n    }\n    for (const sensor of list) {\n        checkId(sensor.id, \"sensor\");\n        if (sensors[sensor.id]) {\n            errors.push(`Duplicate sensor id: ${sensor.id}`);\n            continue;\n        }\n        if (typeof sensor.type !== \"string\" || !TYPE_PATTERN.test(sensor.type)) {\n            errors.push(`Invalid type for sensor ${sensor.id}: '${sensor.type}' (allowed: lowercase letters, digits and _)`);\n        }\n        if (sensor.depthCm !== undefined && !(Number.isInteger(sensor.depthCm) && sensor.depthCm > 0)) {\n            errors.push(`depthCm must be a positive integer for sensor ${sensor.id}`);\n        }\n        if (sensor.type === \"soil_moisture\" && sensor.depthCm === undefined) {\n            errors.push(`Soil moisture probe ${sensor.id} must define depthCm`);\n        }\n        sensors[sensor.id] = { id: sensor.id, type: sensor.type, depthCm: sensor.depthCm ?? null, ...placement };\n    }\n}\n\nconst farm = config && config.farm;\nif (!farm) {\n    errors.push(\"farm section missing\");\n} else {\n    checkId(farm.id, \"farm\");\n    if (!isText(farm.name)) {\n        errors.push(\"Farm name missing\");\n    }\n    checkLocation(farm.location, \"the farm\");\n    addSensors(farm.weatherStation && farm.weatherStation.sensors, \"the weather station\",\n        { position: \"weather\", fieldId: null, fieldName: null, crop: null });\n}\n\nconst fields = config && config.fields;\nif (!Array.isArray(fields) || fields.length === 0) {\n    errors.push(\"no fields defined in fields\");\n} else {\n    for (const field of fields) {\n        checkId(field.id, \"field\");\n        if (fieldIds.has(field.id)) {\n            errors.push(`Duplicate field id: ${field.id}`);\n            continue;\n        }\n        fieldIds.add(field.id);\n        if (!isText(field.name)) {\n            errors.push(`Field name missing for field ${field.id}`);\n        }\n        if (!isText(field.crop)) {\n            errors.push(`Field crop missing for field ${field.id}`);\n        }\n        if (!(typeof field.areaHa === \"number\" && field.areaHa > 0)) {\n            errors.push(`Field areaHa missing or not positive for field ${field.id}`);\n        }\n        checkLocation(field.location, `field ${field.id}`);\n        addSensors(field.sensors, `field ${field.id}`,\n            { position: \"field\", fieldId: field.id, fieldName: field.name, crop: field.crop });\n    }\n}\n\nif (errors.length > 0) {\n    node.status({ fill: \"red\", shape: \"ring\", text: `registry rejected: ${errors.length} error(s)` });\n    node.error(`Farm registry rejected: ${errors.join(\"; \")}`, msg);\n    return null;\n}\n\nglobal.set(\"farm\", config);\nglobal.set(\"sensors\", sensors);\n\nconst sensorCount = Object.keys(sensors).length;\nnode.status({ fill: \"green\", shape: \"dot\", text: `${farm.id}: ${fields.length} fields, ${sensorCount} sensors` });\nmsg.payload = {\n    farm: farm.id,\n    fields: fields.map((field) => `${field.id} (${field.crop})`),\n    sensors: sensorCount\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 720,
+        "y": 120,
+        "wires": [
+            [
+                "bc878272c3248703"
+            ]
+        ]
+    },
+    {
+        "id": "bc878272c3248703",
+        "type": "debug",
+        "z": "c7e46e54beff1f3e",
+        "name": "registry loaded",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 950,
+        "y": 120,
         "wires": []
     }
 ]
