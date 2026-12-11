@@ -8,8 +8,9 @@ import org.eclipse.paho.client.mqttv3.MqttMessage;
 @Slf4j
 public class SimulatorMqttCallback implements MqttCallbackExtended {
 
-    public void connectComplete(boolean reconnect, String serverURI){
-        log.info("MQTT connection active, Reconnecting: {}", reconnect);
+    @Override
+    public void connectComplete(boolean reconnect, String serverURI) {
+        log.info("MQTT connection established (reconnect: {})", reconnect);
     }
 
     @Override

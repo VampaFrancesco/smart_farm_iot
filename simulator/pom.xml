@@ -11,7 +11,6 @@
 		<lombok.version>1.18.48</lombok.version>
 		<paho.version>1.2.5</paho.version>
 		<logback.version>1.6.8</logback.version>
-		<influxdb.version>6.6.0</influxdb.version>
 		<jackson.version>2.22.4</jackson.version>
 	</properties>
 	<dependencies>
@@ -32,11 +31,6 @@
 			<version>${logback.version}</version>
 		</dependency>
 		<dependency>
-			<groupId>com.influxdb</groupId>
-			<artifactId>influxdb-client-java</artifactId>
-			<version>${influxdb.version}</version>
-		</dependency>
-		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
 			<version>${jackson.version}</version>
@@ -44,17 +38,6 @@
 	</dependencies>
 
 	<build>
-		<resources>
-			<resource>
-				<directory>src/main/resources</directory>
-			</resource>
-			<resource>
-				<directory>config</directory>
-				<includes>
-					<include>simulator.properties</include>
-				</includes>
-			</resource>
-		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
@@ -80,5 +63,4 @@
 			</plugin>
 		</plugins>
 	</build>
-
 </project>

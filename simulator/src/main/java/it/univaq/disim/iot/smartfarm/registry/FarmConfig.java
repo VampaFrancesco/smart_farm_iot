@@ -14,4 +14,13 @@ public record FarmConfig(Farm farm, List<Field> fields) {
         }
         fields = List.copyOf(fields);
     }
+
+    /** Total number of sensors: weather station plus every field. */
+    public int sensorCount() {
+        int count = farm.weatherStation().sensors().size();
+        for (Field field : fields) {
+            count += field.sensors().size();
+        }
+        return count;
+    }
 }
