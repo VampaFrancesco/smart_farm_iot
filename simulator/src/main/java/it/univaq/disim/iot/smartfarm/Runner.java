@@ -25,7 +25,7 @@ public class Runner {
     private static final Path DEFAULT_SETTINGS = Path.of("config", "simulator.properties");
     private static final String DEFAULT_FARM_CONFIG = "../config/farm.json";
 
-    public static void main(String[] args) throws IOException, MqttException, InterruptedException {
+     static void main(String[] args) throws IOException, MqttException, InterruptedException {
         Path settingsPath = args.length == 0 ? DEFAULT_SETTINGS : Path.of(args[0]);
         Properties settings = loadSettings(settingsPath);
         // The registry is loaded and validated before connecting: a wrong file stops the simulator at once.

@@ -21,6 +21,7 @@ services:
       - INFLUXDB_NODERED_TOKEN=${INFLUXDB_NODERED_TOKEN}
       - NODE_RED_CREDENTIAL_SECRET=${NODE_RED_CREDENTIAL_SECRET}
     volumes:
+      - nodered_data:/data
       - ./nodered:/data
       - ./config:/config:ro
     depends_on:
