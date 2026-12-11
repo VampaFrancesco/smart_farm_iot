@@ -3,6 +3,7 @@ package it.univaq.disim.iot.smartfarm.mqttconfig;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.MqttException;
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 
 import java.nio.charset.StandardCharsets;
 
@@ -11,7 +12,7 @@ public class MqttPublisher implements AutoCloseable  {
     private final MqttClient client;
 
     public MqttPublisher(String serverURI, String clientId) throws MqttException{
-        this.client = new MqttClient(serverURI, clientId);
+        this.client = new MqttClient(serverURI, clientId, new MemoryPersistence());
         this.client.setCallback(new SimulatorMqttCallback());
     }
 
