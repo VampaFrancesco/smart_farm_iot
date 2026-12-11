@@ -1,4 +1,4 @@
-package it.univaq.disim.iot.smartfarm.sensori;
+package it.univaq.disim.iot.smartfarm.sensors;
 
 import java.util.concurrent.ThreadLocalRandom;
 

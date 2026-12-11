@@ -3,12 +3,13 @@
     "configurations": [
         {
             "type": "java",
-            "name": "Simulatore Smart Farm",
+            "name": "Smart Farm Simulator",
             "request": "launch",
             "mainClass": "it.univaq.disim.iot.smartfarm.Runner",
             "projectName": "smartfarm",
             "envFile": "${workspaceFolder}/.env",
-            "cwd": "${workspaceFolder}/simulator"
+            "cwd": "${workspaceFolder}/simulator",
+            "console": "internalConsole"
         }
     ]
 }

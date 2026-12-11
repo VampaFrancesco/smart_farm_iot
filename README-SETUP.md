@@ -59,7 +59,16 @@ docker compose run --rm --no-deps --entrypoint mosquitto_passwd mosquitto /mosqu
 
 Se il file esiste, usa il secondo formato senza -c per aggiungere un utente
 o reimpostarne la password. L'opzione -c sovrascrive un file già esistente.
-Dopo modifiche con il broker avviato, esegui `docker compose restart mosquitto`.
+
+`mosquitto_passwd` crea il file come utente root, mentre il broker gira come
+utente `mosquitto` e non riuscirebbe a leggerlo (nel log: `Unable to open pwfile`,
+container in `Restarting`). Dopo ogni modifica al file, restituiscilo all'utente
+del broker e riavvialo:
+
+```
+docker compose run --rm --no-deps --entrypoint chown mosquitto mosquitto:mosquitto /mosquitto/config/passwords
+docker compose restart mosquitto
+```
 
 Mosquitto rifiuta l'accesso anonimo. Le ACL assegnano la pubblicazione su
 smartfarm/telemetry/# a simulator e la sottoscrizione sullo stesso ramo a nodered.
@@ -111,7 +120,12 @@ password. Conferma e fai Deploy. Se il flow contiene un broker separato per
 il test MQTT out, configura anche quello con lo stesso utente nodered.
 Usa l'host mosquitto da Node-RED e 127.0.0.1 dal PC.
 
-Se usi VS Code, apri la radice del progetto e avvia **Run and Debug → Simulatore Smart Farm**. Questa configurazione carica il tuo `.env`. Per avviare Java da terminale, segui invece i comandi sotto.
+Nella scheda **Farm registry** il nodo **validate and store registry** deve
+mostrare in verde `demo-farm: 4 fields, 31 sensors`: Node-RED ha letto
+`config/farm.json`, montato in sola lettura su `/config`. Se il nodo è rosso,
+il pannello Debug elenca gli errori del file.
+
+Se usi VS Code, apri la radice del progetto e avvia **Run and Debug → Smart Farm Simulator**. Questa configurazione carica il tuo `.env`. Per avviare Java da terminale, segui invece i comandi sotto.
 
 Nel terminale che lancia Java, imposta MQTT_USERNAME=simulator e
 MQTT_PASSWORD con la password dell'utente simulator. La variabile d'ambiente
@@ -142,7 +156,8 @@ mvn compile exec:java
 ```
 
 
-Il simulatore pubblica una misura di temperatura ogni 5 secondi su
+All'avvio il simulatore stampa l'anagrafica caricata (`Farm registry loaded from
+...`), poi pubblica una misura di temperatura ogni 5 secondi su
 smartfarm/telemetry/test. Controlla che MQTT in risulti connesso, quindi nel
 pannello Debug verifica lo stato HTTP 204 dalla scrittura su InfluxDB.
 
@@ -239,6 +254,7 @@ Per ripartire, dalla radice esegui `docker compose up -d` e avvia nuovamente Jav
 | Sintomo | Controllo |
 |---|---|
 | Mosquitto si riavvia | Apri `docker compose logs mosquitto` e verifica che esistano i file `passwords` e `acl` montati nel container. |
+| Java si ferma con `Farm registry not found` o un errore sull'anagrafica | Avvia Java dalla cartella `simulator` e correggi `config/farm.json` come indica il messaggio. |
 | Java segnala che mancano le credenziali | Verifica che Maven riceva le due variabili MQTT oppure usa la configurazione VS Code dalla radice del progetto. |
 | MQTT in resta disconnesso | Controlla hostname `mosquitto`, porta 1883 e password dell’utente `nodered`, poi premi Deploy. |
 | Node-RED riceve la temperatura ma InfluxDB rifiuta la scrittura | Controlla il token Write, l’organizzazione e il bucket. Dopo una modifica a `.env`, esegui `docker compose up -d`. |
