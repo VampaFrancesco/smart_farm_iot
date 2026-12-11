@@ -103,6 +103,11 @@ nodered/.config.*
 nodered/.*.backup
 nodered/flows_cred.json
 
+# SQLite database and sidecars (including the old location)
+/database/smartfarm.db
+/database/smartfarm.db-*
+/nodered/smartfarm.db
+/nodered/smartfarm.db-*
 
 mosquitto/config/passwords
 /nodered/.npm

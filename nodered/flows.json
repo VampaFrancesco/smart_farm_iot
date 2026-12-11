@@ -8,12 +8,58 @@
         "env": []
     },
     {
+        "id": "5ec60015b53185fb",
+        "type": "tab",
+        "label": "SQLite initialization",
+        "disabled": false,
+        "info": "Applies /database/database.sql at startup and verifies foreign keys on the shared SQLite connection. Reuse the same database configuration for application queries.",
+        "env": []
+    },
+    {
+        "id": "e0f754d91147f200",
+        "type": "tab",
+        "label": "API",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "1eaba19f0119ca6f",
+        "type": "tab",
+        "label": "Warning",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
         "id": "c7e46e54beff1f3e",
         "type": "tab",
         "label": "Farm registry",
         "disabled": false,
         "info": "Loads config/farm.json (fields and sensors, US-03) at start-up and shares it through the global context.",
         "env": []
+    },
+    {
+        "id": "b739bcaed834e66c",
+        "type": "group",
+        "z": "1eaba19f0119ca6f",
+        "name": "ATTENZIONE ELIMINA IL DB",
+        "style": {
+            "stroke": "#ff0000",
+            "fill": "#ffff00",
+            "label": true,
+            "label-position": "n",
+            "color": "#000000"
+        },
+        "nodes": [
+            "17f12bbfc60f4ab8",
+            "ed83ccb58659b623",
+            "6d1a183f13017b3f"
+        ],
+        "x": 294,
+        "y": 79,
+        "w": 652,
+        "h": 82
     },
     {
         "id": "1d5121f990e94f5e",
@@ -170,6 +216,12 @@
         "tab": ""
     },
     {
+        "id": "546948980ad2a69f",
+        "type": "sqlitedb",
+        "db": "/database/smartfarm.db",
+        "mode": "RWC"
+    },
+    {
         "id": "f55af4d86c1530d2",
         "type": "function",
         "z": "39e372675a294036",
@@ -317,13 +369,330 @@
         "wires": []
     },
     {
+        "id": "ef7a03b2a46c198d",
+        "type": "inject",
+        "z": "5ec60015b53185fb",
+        "name": "initialize at startup",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 160,
+        "y": 100,
+        "wires": [
+            [
+                "9d5465fabca47f65"
+            ]
+        ]
+    },
+    {
+        "id": "9d5465fabca47f65",
+        "type": "file in",
+        "z": "5ec60015b53185fb",
+        "name": "read database.sql",
+        "filename": "/database/database.sql",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": true,
+        "encoding": "utf8",
+        "allProps": false,
+        "x": 390,
+        "y": 100,
+        "wires": [
+            [
+                "0fca724fda0eba25"
+            ]
+        ]
+    },
+    {
+        "id": "0fca724fda0eba25",
+        "type": "function",
+        "z": "5ec60015b53185fb",
+        "name": "prepare schema batch",
+        "func": "if (typeof msg.payload !== 'string' || !msg.payload.trim()) {\n    node.error('database.sql is empty or unreadable', msg);\n    return null;\n}\nmsg.topic = msg.payload;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 630,
+        "y": 100,
+        "wires": [
+            [
+                "ac6c59b345715ea7"
+            ]
+        ]
+    },
+    {
+        "id": "ac6c59b345715ea7",
+        "type": "sqlite",
+        "z": "5ec60015b53185fb",
+        "mydb": "546948980ad2a69f",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "apply schema",
+        "x": 850,
+        "y": 100,
+        "wires": [
+            [
+                "bf02087aec88ff46"
+            ]
+        ]
+    },
+    {
+        "id": "bf02087aec88ff46",
+        "type": "sqlite",
+        "z": "5ec60015b53185fb",
+        "mydb": "546948980ad2a69f",
+        "sqlquery": "fixed",
+        "sql": "PRAGMA foreign_keys;",
+        "name": "read foreign key setting",
+        "x": 270,
+        "y": 220,
+        "wires": [
+            [
+                "c9ad8ef13a9d8927"
+            ]
+        ]
+    },
+    {
+        "id": "c9ad8ef13a9d8927",
+        "type": "function",
+        "z": "5ec60015b53185fb",
+        "name": "verify foreign keys",
+        "func": "if (msg.payload[0]?.foreign_keys !== 1) {\n    node.error('SQLite foreign keys are disabled', msg);\n    return null;\n}\ndelete msg.topic;\nmsg.payload = 'SQLite schema applied; foreign_keys=1';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 220,
+        "wires": [
+            [
+                "40d2ed221a7cb021"
+            ]
+        ]
+    },
+    {
+        "id": "40d2ed221a7cb021",
+        "type": "debug",
+        "z": "5ec60015b53185fb",
+        "name": "SQLite ready",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 750,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "5f66306e7e884296",
+        "type": "http in",
+        "z": "e0f754d91147f200",
+        "name": "Get farm",
+        "url": "/api/farm",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 460,
+        "y": 120,
+        "wires": [
+            [
+                "1266b2513602e3af"
+            ]
+        ]
+    },
+    {
+        "id": "e68399688594da6e",
+        "type": "http response",
+        "z": "e0f754d91147f200",
+        "name": "status code",
+        "statusCode": "",
+        "headers": {},
+        "x": 930,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "1266b2513602e3af",
+        "type": "sqlite",
+        "z": "e0f754d91147f200",
+        "mydb": "546948980ad2a69f",
+        "sqlquery": "fixed",
+        "sql": "SELECT id, name FROM farm ORDER BY id;",
+        "name": "Smart Farm Sql",
+        "x": 660,
+        "y": 120,
+        "wires": [
+            [
+                "e68399688594da6e"
+            ]
+        ]
+    },
+    {
+        "id": "39f911617dc46cbc",
+        "type": "http in",
+        "z": "e0f754d91147f200",
+        "name": "Post farm",
+        "url": "/api/farm",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 220,
+        "y": 240,
+        "wires": [
+            [
+                "1b5241828e84d78d"
+            ]
+        ]
+    },
+    {
+        "id": "b52e8e78fc0d2cce",
+        "type": "http response",
+        "z": "e0f754d91147f200",
+        "name": "status code",
+        "statusCode": "",
+        "headers": {},
+        "x": 1210,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "db225a48a70e9f88",
+        "type": "sqlite",
+        "z": "e0f754d91147f200",
+        "mydb": "546948980ad2a69f",
+        "sqlquery": "prepared",
+        "sql": "INSERT INTO farm (name)\nVALUES ($name)\nRETURNING id, name;",
+        "name": "Smart Farm Sql",
+        "x": 700,
+        "y": 240,
+        "wires": [
+            [
+                "89855faf78ee1bb6"
+            ]
+        ]
+    },
+    {
+        "id": "1b5241828e84d78d",
+        "type": "function",
+        "z": "e0f754d91147f200",
+        "name": "Valida farm e prepara parametri",
+        "func": "const {name } = msg.payload ?? {};\n\nif (typeof name !== \"string\" || !name.trim()) \n{\n    msg.statusCode = 400;\n    msg.payload = { error: \"Servono un id valido e un nome non vuoto\" };\n    return [null, msg];\n}\n\nmsg.params = {$name: name.trim() };\nreturn [msg, null];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 240,
+        "wires": [
+            [
+                "db225a48a70e9f88"
+            ]
+        ]
+    },
+    {
+        "id": "89855faf78ee1bb6",
+        "type": "function",
+        "z": "e0f754d91147f200",
+        "name": "Rispondi alla creazione farm",
+        "func": "const [created] = msg.payload;\n\nmsg.statusCode = created ? 201 : 409;\nmsg.payload = created ?? { error: \"Esiste già una farm con questo id\" };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 960,
+        "y": 240,
+        "wires": [
+            [
+                "b52e8e78fc0d2cce"
+            ]
+        ]
+    },
+    {
+        "id": "17f12bbfc60f4ab8",
+        "type": "debug",
+        "z": "1eaba19f0119ca6f",
+        "g": "b739bcaed834e66c",
+        "name": "debug 4",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 840,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "ed83ccb58659b623",
+        "type": "inject",
+        "z": "1eaba19f0119ca6f",
+        "g": "b739bcaed834e66c",
+        "name": "DROP DATABASE",
+        "props": [
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "BEGIN; DROP TABLE IF EXISTS sensor; DROP TABLE IF EXISTS field; DROP TABLE IF EXISTS farm; COMMIT;",
+        "x": 430,
+        "y": 120,
+        "wires": [
+            [
+                "6d1a183f13017b3f"
+            ]
+        ]
+    },
+    {
+        "id": "6d1a183f13017b3f",
+        "type": "sqlite",
+        "z": "1eaba19f0119ca6f",
+        "g": "b739bcaed834e66c",
+        "mydb": "546948980ad2a69f",
+        "sqlquery": "batch",
+        "sql": "",
+        "name": "FARM",
+        "x": 650,
+        "y": 120,
+        "wires": [
+            [
+                "17f12bbfc60f4ab8"
+            ]
+        ]
+    },
+    {
         "id": "5d3cae3777a48956",
         "type": "comment",
         "z": "c7e46e54beff1f3e",
         "name": "Farm registry: config/farm.json, shared with the simulator",
         "info": "The file is mounted read-only on /config (docker-compose.yml).\nAfter editing it, press the button of 'load at start-up' to reload it without restarting Node-RED.\n\nOther flows read:\n- global.get(\"farm\"): the whole registry\n- global.get(\"sensors\")[sensorId]: type, depthCm, position (field or weather), fieldId, fieldName, crop",
-        "x": 300,
-        "y": 60,
+        "x": 390,
+        "y": 240,
         "wires": []
     },
     {
@@ -337,9 +706,8 @@
         "once": true,
         "onceDelay": 0.1,
         "topic": "",
-
-        "x": 150,
-        "y": 120,
+        "x": 280,
+        "y": 320,
         "wires": [
             [
                 "0ae27901eb158871"
@@ -358,8 +726,8 @@
         "sendError": false,
         "encoding": "utf8",
         "allProps": false,
-        "x": 340,
-        "y": 120,
+        "x": 470,
+        "y": 320,
         "wires": [
             [
                 "3e6eeda0a8d5b162"
@@ -374,8 +742,8 @@
         "property": "payload",
         "action": "obj",
         "pretty": false,
-        "x": 510,
-        "y": 120,
+        "x": 640,
+        "y": 320,
         "wires": [
             [
                 "b91b3a9fa2d65872"
@@ -394,8 +762,8 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 720,
-        "y": 120,
+        "x": 850,
+        "y": 320,
         "wires": [
             [
                 "bc878272c3248703"
@@ -415,8 +783,8 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 950,
-        "y": 120,
+        "x": 1080,
+        "y": 320,
         "wires": []
     }
 ]

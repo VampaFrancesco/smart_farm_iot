@@ -1,6 +1,6 @@
 # Smart Farm IoT · Guida al primo avvio
 
-Al termine di questa guida vedrai in Grafana la temperatura prodotta dal simulatore sul tuo PC. Il percorso di una misura è **Java → Mosquitto → Node-RED → InfluxDB → Grafana**. Apri un terminale nella cartella che contiene `docker-compose.yml`.
+Al termine di questa guida vedrai in Grafana la temperatura prodotta dal simulatore sul tuo PC. Il percorso di una misura è **Java → Mosquitto → Node-RED → InfluxDB → Grafana**. Node-RED inizializza anche SQLite per l’anagrafica e la configurazione della farm. Apri un terminale nella cartella che contiene `docker-compose.yml`.
 
 ## 1. Prepara il progetto
 
@@ -9,8 +9,9 @@ Servono Docker con Compose v2, JDK 25 e Maven. Verifica con
 Esegui i comandi dalla radice del progetto, dove trovi docker-compose.yml.
 Docker avvia Mosquitto, Node-RED, InfluxDB e Grafana. Il simulatore Java gira sul PC.
 
-Nel checkout devono essere presenti .env.example, mosquitto/config/mosquitto.conf,
-mosquitto/config/acl, nodered/flows.json e grafana/provisioning/datasources/influxdb.yml.
+Nel checkout devono essere presenti `.env.example`, `mosquitto/config/mosquitto.conf`,
+`mosquitto/config/acl`, `nodered/flows.json`, `nodered/package.json`,
+`nodered/package-lock.json`, `database/database.sql` e `grafana/provisioning/datasources/influxdb.yml`.
 Se uno di questi file manca, usa il checkout aggiornato prima di procedere.
 
 Al primo avvio, crea .env copiando .env.example. Se .env esiste già, tienilo.
@@ -103,13 +104,59 @@ Salva i valori quando li generi e inseriscili nel file .env.
   INFLUXDB_NODERED_TOKEN  → Write sul bucket smartfarm
   INFLUXDB_GRAFANA_TOKEN  → Read sul bucket smartfarm, con Write disattivato
 
-Avvia l'intero stack dopo aver salvato .env.
+### Installa le palette di Node-RED e avvia lo stack
 
+Al primo setup e quando cambia `nodered/package-lock.json`, installa le dipendenze
+dal lockfile, inclusa `node-red-node-sqlite`. Esegui `npm ci` nel container per
+installare il modulo nativo di SQLite per l’ambiente Docker. Se Node-RED è già
+in esecuzione, fermalo con `docker compose stop nodered` prima di reinstallare i
+pacchetti.
 
-```
+```sh
+docker compose run --rm --no-deps --workdir /data --entrypoint npm nodered ci --omit=dev --no-audit --no-fund
 docker compose up -d
 docker compose ps
 ```
+
+### Verifica SQLite e apri il database in IntelliJ
+
+Compose monta `database/` in lettura e scrittura su `/database`. All’avvio, il
+flow **SQLite initialization** legge `/database/database.sql`, apre o crea
+`database/smartfarm.db` sul PC ed esegue tutto lo schema. Le istruzioni
+`CREATE TABLE IF NOT EXISTS` consentono di ripetere l’avvio conservando le righe
+già presenti. Il nodo **initialize at startup** permette anche di rieseguire lo
+schema dal flow.
+
+Esegui `docker compose logs --tail=80 nodered` e cerca il messaggio
+`SQLite schema applied; foreign_keys=1`, visibile anche nel pannello Debug.
+Il controllo usa la stessa connessione SQLite che esegue lo schema. Riutilizza
+la stessa configurazione SQLite per le future query di Node-RED, dopo
+l’inizializzazione. Ogni nuova connessione deve abilitare i propri vincoli.
+
+In IntelliJ, dalla finestra **Database**, aggiungi un’origine dati **SQLite** o
+aggiorna quella che punta al vecchio file. Seleziona `database/smartfarm.db`
+dalla radice del checkout. Se IntelliJ lo richiede, scarica il driver JDBC.
+Dopo la connessione, aggiorna la vista delle tabelle oppure esegui le seguenti
+query nella console SQL.
+
+```sql
+PRAGMA foreign_keys = ON;
+PRAGMA foreign_keys;
+SELECT name FROM sqlite_schema
+WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+ORDER BY name;
+PRAGMA foreign_key_check;
+```
+
+La prima verifica restituisce `1` per la connessione della console. La query
+elenca `crop`, `farm`, `field`, `sensor` e `threshold`. `foreign_key_check`
+restituisce zero righe quando i dati rispettano i vincoli.
+
+Se hai già dati in `nodered/smartfarm.db`, ferma Node-RED e chiudi le connessioni
+al file precedente. Prima dell’avvio con il nuovo mount, usa il comando `.backup`
+della CLI SQLite per copiarlo in `database/smartfarm.db`, solo se la destinazione
+è libera. Conserva l’originale. Se entrambi i file contengono dati, verifica le
+due copie prima di decidere come unirle.
 
 
 ## 4. Collega Node-RED e avvia il simulatore
@@ -244,7 +291,8 @@ curl -i 'http://127.0.0.1:8086/api/v2/write?org=smartfarm&bucket=smartfarm' -H "
 
 Ferma il simulatore con Ctrl+C. Usa docker compose stop per fermare i container
 oppure docker compose down per rimuoverli conservando i volumi. Lo storico
-resta nel volume influxdb-data e le dashboard salvate in grafana-data.
+resta nel volume influxdb-data, le dashboard salvate in grafana-data e
+l’anagrafica SQLite nel file `database/smartfarm.db` sul PC.
 docker compose down -v elimina i volumi e i relativi dati.
 
 Per ripartire, dalla radice esegui `docker compose up -d` e avvia nuovamente Java. Se aggiorni i token in `.env`, esegui di nuovo `docker compose up -d` per applicare le variabili ai container.
