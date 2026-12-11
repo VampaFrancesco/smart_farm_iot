@@ -106,3 +106,7 @@ nodered/flows_cred.json
 
 mosquitto/config/passwords
 /nodered/.npm
+
+.vscode
+.run
+.idea
