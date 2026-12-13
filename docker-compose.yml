@@ -23,7 +23,6 @@ services:
     volumes:
       - ./nodered:/data
       - ./database:/database
-      - ./config:/config:ro
     depends_on:
       - mosquitto
 

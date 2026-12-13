@@ -32,14 +32,6 @@
         "env": []
     },
     {
-        "id": "c7e46e54beff1f3e",
-        "type": "tab",
-        "label": "Farm registry",
-        "disabled": false,
-        "info": "Loads config/farm.json (fields and sensors, US-03) at start-up and shares it through the global context.",
-        "env": []
-    },
-    {
         "id": "b739bcaed834e66c",
         "type": "group",
         "z": "1eaba19f0119ca6f",
@@ -225,8 +217,8 @@
         "id": "f55af4d86c1530d2",
         "type": "function",
         "z": "39e372675a294036",
-        "name": "example_get_token",
-        "func": "const token = env.get(\"INFLUXDB_NODERED_TOKEN\");\nif (!token) {\n    node.error(\"Missing INFLUXDB_NODERED_TOKEN\");\n    return null;\n}\n\nmsg.headers = {\n    Authorization: `Token ${token}`,\n    \"Content-Type\": \"text/plain; charset=utf-8\"\n};\nconst { sensorId, temperature } = msg.payload;\nmsg.payload = `telemetry,sensorId=${sensorId} temperature=${temperature}`;\nreturn msg;",
+        "name": "Validate and format telemetry",
+        "func": "const token = env.get(\"INFLUXDB_NODERED_TOKEN\");\nif (!token) {\n    node.error(\"Missing INFLUXDB_NODERED_TOKEN\", msg);\n    return null;\n}\n\nconst reading = msg.payload;\nconst topic = /^agriculture\\/([1-9]\\d*)\\/([a-z0-9]+(?:-[a-z0-9]+)*)\\/sensor\\/([a-z0-9_]+)\\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(msg.topic);\nif (!topic || !reading || String(reading.farmId) !== topic[1] ||\n        reading.fieldId !== topic[2] || reading.type !== topic[3] || reading.sensorId !== topic[4] ||\n        typeof reading.value !== \"number\" || !Number.isFinite(reading.value) ||\n        typeof reading.unit !== \"string\" || !reading.unit.trim() || /[\\x00-\\x1f\\x7f]/.test(reading.unit) ||\n        typeof reading.timestamp !== \"string\" ||\n        !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(reading.timestamp)) {\n    node.warn(\"Discarded invalid telemetry\");\n    return null;\n}\nconst timestamp = Date.parse(reading.timestamp);\nif (!Number.isFinite(timestamp)) {\n    node.warn(\"Discarded telemetry with an invalid timestamp\");\n    return null;\n}\n\nconst [, farmId, fieldId, type, sensorId] = topic;\nconst unit = reading.unit.replaceAll(\"\\\\\", \"\\\\\\\\\").replaceAll('\"', '\\\\\"');\nmsg.headers = {\n    Authorization: \"Token \" + token,\n    \"Content-Type\": \"text/plain; charset=utf-8\"\n};\nmsg.payload = 'telemetry,farmId=' + farmId + ',fieldId=' + fieldId + ',sensorId=' + sensorId +\n    ',type=' + type + ' value=' + reading.value + ',unit=\"' + unit + '\" ' + timestamp;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -245,10 +237,10 @@
         "id": "c9f31407551d88de",
         "type": "mqtt in",
         "z": "39e372675a294036",
-        "name": "",
-        "topic": "smartfarm/telemetry/test",
-        "qos": "2",
-        "datatype": "auto-detect",
+        "name": "Sensor telemetry",
+        "topic": "agriculture/+/+/sensor/+/+",
+        "qos": "0",
+        "datatype": "json",
         "broker": "1d5121f990e94f5e",
         "nl": false,
         "rap": true,
@@ -284,11 +276,11 @@
         "id": "ecd71829a68098cc",
         "type": "http request",
         "z": "39e372675a294036",
-        "name": "",
+        "name": "Write telemetry to InfluxDB",
         "method": "POST",
         "ret": "txt",
         "paytoqs": "ignore",
-        "url": "http://influxdb:8086/api/v2/write?org=smartfarm&bucket=smartfarm",
+        "url": "http://influxdb:8086/api/v2/write?org=smartfarm&bucket=smartfarm&precision=ms",
         "tls": "",
         "persist": false,
         "proxy": "",
@@ -339,11 +331,11 @@
         "crontab": "",
         "once": false,
         "onceDelay": 0.1,
-        "topic": "smartfarm/telemetry/us02-test",
+        "topic": "agriculture/1/weather/sensor/rain/us02-test",
         "payload": "24",
         "payloadType": "num",
-        "x": 230,
-        "y": 700,
+        "x": 490,
+        "y": 620,
         "wires": [
             [
                 "18e725fcbf77e062"
@@ -364,8 +356,8 @@
         "correl": "",
         "expiry": "",
         "broker": "f6da9b66cc4462c6",
-        "x": 530,
-        "y": 700,
+        "x": 790,
+        "y": 620,
         "wires": []
     },
     {
@@ -451,7 +443,7 @@
         "sqlquery": "fixed",
         "sql": "PRAGMA foreign_keys;",
         "name": "read foreign key setting",
-        "x": 270,
+        "x": 230,
         "y": 220,
         "wires": [
             [
@@ -471,7 +463,7 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 520,
+        "x": 480,
         "y": 220,
         "wires": [
             [
@@ -492,7 +484,7 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 750,
+        "x": 710,
         "y": 220,
         "wires": []
     },
@@ -521,7 +513,7 @@
         "name": "status code",
         "statusCode": "",
         "headers": {},
-        "x": 930,
+        "x": 910,
         "y": 120,
         "wires": []
     },
@@ -627,6 +619,131 @@
         ]
     },
     {
+        "id": "0479de994e334201",
+        "type": "http in",
+        "z": "e0f754d91147f200",
+        "name": "Get farm registry",
+        "url": "/api/farm/:id",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 100,
+        "y": 400,
+        "wires": [
+            [
+                "0479de994e334202"
+            ]
+        ]
+    },
+    {
+        "id": "0479de994e334202",
+        "type": "function",
+        "z": "e0f754d91147f200",
+        "name": "Validate farm ID",
+        "func": "const id = msg.req.params.id;\nconst farmId = Number(id);\nif (!/^[1-9]\\d*$/.test(id) || !Number.isSafeInteger(farmId)) {\n    msg.statusCode = 400;\n    msg.payload = { error: \"Invalid farm ID\" };\n    return [null, msg];\n}\nmsg.params = { $id: farmId };\nreturn [msg, null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 400,
+        "wires": [
+            [
+                "0479de994e334203"
+            ],
+            [
+                "0479de994e334205"
+            ]
+        ]
+    },
+    {
+        "id": "0479de994e334203",
+        "type": "sqlite",
+        "z": "e0f754d91147f200",
+        "mydb": "546948980ad2a69f",
+        "sqlquery": "prepared",
+        "sql": "WITH sensor_payloads AS (\n    SELECT id, field_id,\n           json_object('id', id, 'type', type, 'unit', unit, 'depthCm', depth,\n                       'samplingIntervalSeconds', sampling_interval) AS payload\n    FROM sensor\n    WHERE farm_id = $id\n)\nSELECT json_object(\n    'farm', json_object(\n        'id', farm.id, 'name', farm.name,\n        'weatherStation', json_object('sensors', json((\n            SELECT json_group_array(json(payload))\n            FROM (SELECT payload FROM sensor_payloads WHERE field_id IS NULL ORDER BY id)\n        )))\n    ),\n    'fields', json((\n        SELECT json_group_array(json_object(\n            'id', field.id, 'name', field.name, 'crop', field.crop_name, 'areaHa', field.area,\n            'location', CASE\n                WHEN field.latitude IS NOT NULL AND field.longitude IS NOT NULL\n                THEN json_object('lat', field.latitude, 'lon', field.longitude)\n                ELSE NULL\n            END,\n            'sensors', json((\n                SELECT json_group_array(json(payload))\n                FROM (\n                    SELECT payload FROM sensor_payloads WHERE field_id = field.id ORDER BY id\n                )\n            ))\n        ))\n        FROM (\n            SELECT field.*, crop.name AS crop_name\n            FROM field JOIN crop ON crop.id = field.crop_id\n            WHERE field.farm_id = farm.id\n            ORDER BY field.id\n        ) AS field\n    ))\n) AS registry\nFROM farm\nWHERE farm.id = $id;",
+        "name": "Read registry from SQLite",
+        "x": 650,
+        "y": 300,
+        "wires": [
+            [
+                "0479de994e334204"
+            ]
+        ]
+    },
+    {
+        "id": "0479de994e334204",
+        "type": "function",
+        "z": "e0f754d91147f200",
+        "name": "Return farm registry",
+        "func": "const [row] = msg.payload;\nmsg.statusCode = row ? 200 : 404;\nmsg.payload = row ? JSON.parse(row.registry) : { error: \"Farm not found\" };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 940,
+        "y": 300,
+        "wires": [
+            [
+                "0479de994e334205"
+            ]
+        ]
+    },
+    {
+        "id": "0479de994e334205",
+        "type": "http response",
+        "z": "e0f754d91147f200",
+        "name": "Send registry response",
+        "statusCode": "",
+        "headers": {},
+        "x": 1210,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "0479de994e334206",
+        "type": "catch",
+        "z": "e0f754d91147f200",
+        "name": "Registry query error",
+        "scope": [
+            "0479de994e334203"
+        ],
+        "uncaught": false,
+        "x": 610,
+        "y": 460,
+        "wires": [
+            [
+                "0479de994e334207"
+            ]
+        ]
+    },
+    {
+        "id": "0479de994e334207",
+        "type": "function",
+        "z": "e0f754d91147f200",
+        "name": "Report registry unavailable",
+        "func": "node.warn(msg.error.message);\nmsg.statusCode = 503;\nmsg.payload = { error: \"Farm registry unavailable\" };\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 920,
+        "y": 460,
+        "wires": [
+            [
+                "0479de994e334205"
+            ]
+        ]
+    },
+    {
         "id": "17f12bbfc60f4ab8",
         "type": "debug",
         "z": "1eaba19f0119ca6f",
@@ -684,107 +801,5 @@
                 "17f12bbfc60f4ab8"
             ]
         ]
-    },
-    {
-        "id": "5d3cae3777a48956",
-        "type": "comment",
-        "z": "c7e46e54beff1f3e",
-        "name": "Farm registry: config/farm.json, shared with the simulator",
-        "info": "The file is mounted read-only on /config (docker-compose.yml).\nAfter editing it, press the button of 'load at start-up' to reload it without restarting Node-RED.\n\nOther flows read:\n- global.get(\"farm\"): the whole registry\n- global.get(\"sensors\")[sensorId]: type, depthCm, position (field or weather), fieldId, fieldName, crop",
-        "x": 390,
-        "y": 240,
-        "wires": []
-    },
-    {
-        "id": "284c9733cf1528a4",
-        "type": "inject",
-        "z": "c7e46e54beff1f3e",
-        "name": "load at start-up",
-        "props": [],
-        "repeat": "",
-        "crontab": "",
-        "once": true,
-        "onceDelay": 0.1,
-        "topic": "",
-        "x": 280,
-        "y": 320,
-        "wires": [
-            [
-                "0ae27901eb158871"
-            ]
-        ]
-    },
-    {
-        "id": "0ae27901eb158871",
-        "type": "file in",
-        "z": "c7e46e54beff1f3e",
-        "name": "read farm.json",
-        "filename": "/config/farm.json",
-        "filenameType": "str",
-        "format": "utf8",
-        "chunk": false,
-        "sendError": false,
-        "encoding": "utf8",
-        "allProps": false,
-        "x": 470,
-        "y": 320,
-        "wires": [
-            [
-                "3e6eeda0a8d5b162"
-            ]
-        ]
-    },
-    {
-        "id": "3e6eeda0a8d5b162",
-        "type": "json",
-        "z": "c7e46e54beff1f3e",
-        "name": "parse JSON",
-        "property": "payload",
-        "action": "obj",
-        "pretty": false,
-        "x": 640,
-        "y": 320,
-        "wires": [
-            [
-                "b91b3a9fa2d65872"
-            ]
-        ]
-    },
-    {
-        "id": "b91b3a9fa2d65872",
-        "type": "function",
-        "z": "c7e46e54beff1f3e",
-        "name": "validate and store registry",
-        "func": "// Validates the farm registry (config/farm.json, mounted read-only on /config)\n// and shares it with every flow through the global context:\n//   global \"farm\"    -> the whole registry, as written in the file\n//   global \"sensors\" -> sensorId -> { id, type, depthCm, position, fieldId, fieldName, crop }\n// Same rules as the simulator's FarmConfigLoader. If the file is invalid,\n// the previous registry stays in place and the errors are reported.\nconst ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;\nconst TYPE_PATTERN = /^[a-z0-9_]+$/;\n\nconst config = msg.payload;\nconst errors = [];\nconst sensors = {};\nconst fieldIds = new Set();\n\nconst isText = (value) => typeof value === \"string\" && value.trim() !== \"\";\nconst inRange = (value, limit) => typeof value === \"number\" && Math.abs(value) <= limit;\n\nfunction checkId(id, what) {\n    if (typeof id !== \"string\" || !ID_PATTERN.test(id)) {\n        errors.push(`Invalid ${what} id: '${id}' (allowed: lowercase letters, digits and single hyphens)`);\n    }\n}\n\nfunction checkLocation(location, owner) {\n    if (!location || !inRange(location.lat, 90) || !inRange(location.lon, 180)) {\n        errors.push(`Location missing or out of range for ${owner}`);\n    }\n}\n\nfunction addSensors(list, owner, placement) {\n    if (!Array.isArray(list) || list.length === 0) {\n        errors.push(`No sensors defined for ${owner}`);\n        return;\n    }\n    for (const sensor of list) {\n        checkId(sensor.id, \"sensor\");\n        if (sensors[sensor.id]) {\n            errors.push(`Duplicate sensor id: ${sensor.id}`);\n            continue;\n        }\n        if (typeof sensor.type !== \"string\" || !TYPE_PATTERN.test(sensor.type)) {\n            errors.push(`Invalid type for sensor ${sensor.id}: '${sensor.type}' (allowed: lowercase letters, digits and _)`);\n        }\n        if (sensor.depthCm !== undefined && !(Number.isInteger(sensor.depthCm) && sensor.depthCm > 0)) {\n            errors.push(`depthCm must be a positive integer for sensor ${sensor.id}`);\n        }\n        if (sensor.type === \"soil_moisture\" && sensor.depthCm === undefined) {\n            errors.push(`Soil moisture probe ${sensor.id} must define depthCm`);\n        }\n        sensors[sensor.id] = { id: sensor.id, type: sensor.type, depthCm: sensor.depthCm ?? null, ...placement };\n    }\n}\n\nconst farm = config && config.farm;\nif (!farm) {\n    errors.push(\"farm section missing\");\n} else {\n    checkId(farm.id, \"farm\");\n    if (!isText(farm.name)) {\n        errors.push(\"Farm name missing\");\n    }\n    checkLocation(farm.location, \"the farm\");\n    addSensors(farm.weatherStation && farm.weatherStation.sensors, \"the weather station\",\n        { position: \"weather\", fieldId: null, fieldName: null, crop: null });\n}\n\nconst fields = config && config.fields;\nif (!Array.isArray(fields) || fields.length === 0) {\n    errors.push(\"no fields defined in fields\");\n} else {\n    for (const field of fields) {\n        checkId(field.id, \"field\");\n        if (fieldIds.has(field.id)) {\n            errors.push(`Duplicate field id: ${field.id}`);\n            continue;\n        }\n        fieldIds.add(field.id);\n        if (!isText(field.name)) {\n            errors.push(`Field name missing for field ${field.id}`);\n        }\n        if (!isText(field.crop)) {\n            errors.push(`Field crop missing for field ${field.id}`);\n        }\n        if (!(typeof field.areaHa === \"number\" && field.areaHa > 0)) {\n            errors.push(`Field areaHa missing or not positive for field ${field.id}`);\n        }\n        checkLocation(field.location, `field ${field.id}`);\n        addSensors(field.sensors, `field ${field.id}`,\n            { position: \"field\", fieldId: field.id, fieldName: field.name, crop: field.crop });\n    }\n}\n\nif (errors.length > 0) {\n    node.status({ fill: \"red\", shape: \"ring\", text: `registry rejected: ${errors.length} error(s)` });\n    node.error(`Farm registry rejected: ${errors.join(\"; \")}`, msg);\n    return null;\n}\n\nglobal.set(\"farm\", config);\nglobal.set(\"sensors\", sensors);\n\nconst sensorCount = Object.keys(sensors).length;\nnode.status({ fill: \"green\", shape: \"dot\", text: `${farm.id}: ${fields.length} fields, ${sensorCount} sensors` });\nmsg.payload = {\n    farm: farm.id,\n    fields: fields.map((field) => `${field.id} (${field.crop})`),\n    sensors: sensorCount\n};\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 850,
-        "y": 320,
-        "wires": [
-            [
-                "bc878272c3248703"
-            ]
-        ]
-    },
-    {
-        "id": "bc878272c3248703",
-        "type": "debug",
-        "z": "c7e46e54beff1f3e",
-        "name": "registry loaded",
-        "active": true,
-        "tosidebar": true,
-        "console": false,
-        "tostatus": false,
-        "complete": "payload",
-        "targetType": "msg",
-        "statusVal": "",
-        "statusType": "auto",
-        "x": 1080,
-        "y": 320,
-        "wires": []
     }
 ]

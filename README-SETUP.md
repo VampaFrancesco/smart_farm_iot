@@ -1,6 +1,6 @@
 # Smart Farm IoT · Guida al primo avvio
 
-Al termine di questa guida vedrai in Grafana la temperatura prodotta dal simulatore sul tuo PC. Il percorso di una misura è **Java → Mosquitto → Node-RED → InfluxDB → Grafana**. Node-RED inizializza anche SQLite per l’anagrafica e la configurazione della farm. Apri un terminale nella cartella che contiene `docker-compose.yml`.
+Al termine di questa guida vedrai in Grafana le misure prodotte dai sensori simulati sul tuo PC. Il percorso di una misura è **Java → Mosquitto → Node-RED → InfluxDB → Grafana**. Node-RED inizializza anche SQLite per l’anagrafica e la configurazione della farm. Apri un terminale nella cartella che contiene `docker-compose.yml`.
 
 ## 1. Prepara il progetto
 
@@ -72,7 +72,7 @@ docker compose restart mosquitto
 ```
 
 Mosquitto rifiuta l'accesso anonimo. Le ACL assegnano la pubblicazione su
-smartfarm/telemetry/# a simulator e la sottoscrizione sullo stesso ramo a nodered.
+`agriculture/+/+/sensor/+/+` a `simulator` e la sottoscrizione sullo stesso ramo a `nodered`.
 
 ### Quale password usa un dispositivo?
 
@@ -80,10 +80,10 @@ Il simulatore attuale apre una connessione MQTT con l’utente `simulator`. Il c
 
 ```conf
 user sonda01
-topic write smartfarm/telemetry/sonda01
+topic write agriculture/1/field-tomato/sensor/soil_moisture/sonda01
 ```
 
-Per ricevere il nuovo topic in Node-RED, aggiorna anche la sottoscrizione del nodo MQTT in. Il flow iniziale ascolta il topic specifico `smartfarm/telemetry/test`.
+Il nodo **Sensor telemetry** ascolta `agriculture/+/+/sensor/+/+`, che include anche questo topic.
 
 ## 3. Inizializza InfluxDB e genera i token
 
@@ -124,8 +124,8 @@ Compose monta `database/` in lettura e scrittura su `/database`. All’avvio, il
 flow **SQLite initialization** legge `/database/database.sql`, apre o crea
 `database/smartfarm.db` sul PC ed esegue tutto lo schema. Le istruzioni
 `CREATE TABLE IF NOT EXISTS` consentono di ripetere l’avvio conservando le righe
-già presenti. Il nodo **initialize at startup** permette anche di rieseguire lo
-schema dal flow.
+già presenti. Se la tabella `farm` è vuota, lo script aggiunge Smart Farm Demo
+con quattro campi e 34 sensori, inclusi i 31 richiesti dalla US4. Il nodo **initialize at startup** riesegue lo schema.
 
 Esegui `docker compose logs --tail=80 nodered` e cerca il messaggio
 `SQLite schema applied; foreign_keys=1`, visibile anche nel pannello Debug.
@@ -167,10 +167,13 @@ password. Conferma e fai Deploy. Se il flow contiene un broker separato per
 il test MQTT out, configura anche quello con lo stesso utente nodered.
 Usa l'host mosquitto da Node-RED e 127.0.0.1 dal PC.
 
-Nella scheda **Farm registry** il nodo **validate and store registry** deve
-mostrare in verde `demo-farm: 4 fields, 31 sensors`: Node-RED ha letto
-`config/farm.json`, montato in sola lettura su `/config`. Se il nodo è rosso,
-il pannello Debug elenca gli errori del file.
+Verifica l’anagrafica prima di avviare Java:
+
+```sh
+curl -fsS http://127.0.0.1:1880/api/farm/1
+```
+
+La risposta contiene i campi e i sensori letti da SQLite. Se l’azienda ha un altro ID, aggiornalo anche in `simulator/config/simulator.properties`.
 
 Se usi VS Code, apri la radice del progetto e avvia **Run and Debug → Smart Farm Simulator**. Questa configurazione carica il tuo `.env`. Per avviare Java da terminale, segui invece i comandi sotto.
 
@@ -203,10 +206,10 @@ mvn compile exec:java
 ```
 
 
-All'avvio il simulatore stampa l'anagrafica caricata (`Farm registry loaded from
-...`), poi pubblica una misura di temperatura ogni 5 secondi su
-smartfarm/telemetry/test. Controlla che MQTT in risulti connesso, quindi nel
-pannello Debug verifica lo stato HTTP 204 dalla scrittura su InfluxDB.
+Il simulatore carica i campi e i sensori via HTTP e pubblica ogni misura su
+`agriculture/<farm>/<field>/sensor/<type>/<id_sensor>` all’intervallo indicato in SQLite.
+Controlla che il nodo **Sensor telemetry** sia connesso e che nel pannello Debug
+la scrittura su InfluxDB restituisca HTTP 204.
 
 Apri Grafana su http://127.0.0.1:3000. Al primo accesso al container, usa
 l'account iniziale admin/admin e imposta una nuova password. La datasource
@@ -215,7 +218,7 @@ e prova questa query mentre il simulatore è attivo.
 
 
 ```
-from(bucket: "smartfarm") |> range(start: -15m) |> filter(fn: (r) => r._measurement == "telemetry")
+from(bucket: "smartfarm") |> range(start: -15m) |> filter(fn: (r) => r._measurement == "telemetry" and r._field == "value")
 ```
 
 
@@ -228,7 +231,7 @@ Torna alla radice del progetto prima di usare Docker Compose.
 
 
 ```
-docker compose exec -T mosquitto mosquitto_sub -h 127.0.0.1 -p 1883 -t 'smartfarm/telemetry/test' -W 5
+docker compose exec -T mosquitto mosquitto_sub -h 127.0.0.1 -p 1883 -t 'agriculture/1/weather/sensor/rain/weather-rain' -W 5
 ```
 
 
@@ -236,7 +239,7 @@ docker compose exec -T mosquitto mosquitto_sub -h 127.0.0.1 -p 1883 -t 'smartfar
 
 ### B. MQTT PUBLISH con l'utente nodered
    Collega Inject → MQTT out. Imposta payload numerico 24, topic
-   smartfarm/telemetry/us02-test, QoS 1, Retain disattivato e broker con utente
+   `agriculture/1/weather/sensor/rain/us02-test`, QoS 1, Retain disattivato e broker con utente
    nodered. Lascia vuoto il Topic di MQTT out per usare msg.topic.
 
    Per vedere il rifiuto, assicurati che mosquitto.conf contenga log_dest stdout
@@ -302,10 +305,10 @@ Per ripartire, dalla radice esegui `docker compose up -d` e avvia nuovamente Jav
 | Sintomo | Controllo |
 |---|---|
 | Mosquitto si riavvia | Apri `docker compose logs mosquitto` e verifica che esistano i file `passwords` e `acl` montati nel container. |
-| Java si ferma con `Farm registry not found` o un errore sull'anagrafica | Avvia Java dalla cartella `simulator` e correggi `config/farm.json` come indica il messaggio. |
+| Java si ferma durante il caricamento dell’anagrafica | Controlla che Node-RED risponda su `/api/farm/<id>` e che l’azienda esista in SQLite. |
 | Java segnala che mancano le credenziali | Verifica che Maven riceva le due variabili MQTT oppure usa la configurazione VS Code dalla radice del progetto. |
 | MQTT in resta disconnesso | Controlla hostname `mosquitto`, porta 1883 e password dell’utente `nodered`, poi premi Deploy. |
-| Node-RED riceve la temperatura ma InfluxDB rifiuta la scrittura | Controlla il token Write, l’organizzazione e il bucket. Dopo una modifica a `.env`, esegui `docker compose up -d`. |
+| Node-RED riceve le misure e InfluxDB rifiuta la scrittura | Controlla il token Write, l’organizzazione e il bucket. Dopo una modifica a `.env`, esegui `docker compose up -d`. |
 | Node-RED riceve HTTP 204 ma Grafana non mostra dati | In Explore scegli la datasource Smart Farm InfluxDB e un intervallo che includa l’ultima pubblicazione. |
 
 ## Riferimenti

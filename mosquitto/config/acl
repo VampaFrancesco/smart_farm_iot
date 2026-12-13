@@ -1,5 +1,5 @@
 user simulator
-topic write smartfarm/telemetry/#
+topic write agriculture/+/+/sensor/+/+
 
 user nodered
-topic read smartfarm/telemetry/#
+topic read agriculture/+/+/sensor/+/+

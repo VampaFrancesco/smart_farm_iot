@@ -1,20 +1,22 @@
 # Smart Farm IoT
 
-Il progetto mira a monitorare un'azienda agricola con più appezzamenti (pomodoro, vite, mais, olivo) e una stazione meteo. L'anagrafica dell'azienda (campi, colture e sensori) è descritta in un unico file, `config/farm.json`, letto sia dal simulatore sia da Node-RED. La versione attuale simula una sonda di temperatura e consente di consultare le misure in Grafana.
+Il progetto mira a monitorare un'azienda agricola con più appezzamenti (pomodoro, vite, mais, olivo) e una stazione meteo. L’anagrafica di aziende, campi, colture e sensori risiede in SQLite. Il simulatore la carica via HTTP da Node-RED e pubblica su MQTT le misure dei sensori configurati. Grafana consulta le serie memorizzate in InfluxDB.
 
 Progetto del corso Software Engineering for IoT, A.A. 2026/2027 — Francesco Vampa, Matteo Cardarelli.
 
 ## Architettura
 
 ```
+Simulatore Java (sul PC) ◄──HTTP── Node-RED ◄──► SQLite
 Simulatore Java (sul PC) ──MQTT──► Mosquitto ──► Node-RED ──► InfluxDB ──► Grafana
 ```
 
 | Componente | Dove gira | Ruolo |
 |---|---|---|
-| Simulatore Java 25 (Maven, Eclipse Paho) | Sul PC, da IDE o terminale | Pubblica una misura di temperatura ogni 5 secondi su `smartfarm/telemetry/test` |
+| Simulatore Java 25 (Maven, Eclipse Paho) | Sul PC, da IDE o terminale | Carica l’anagrafica via HTTP e pubblica ogni sensore al proprio intervallo MQTT |
 | Eclipse Mosquitto | Docker | Autentica i client e applica le ACL MQTT |
-| Node-RED | Docker | Legge l'anagrafica, riceve la telemetria MQTT e la scrive in InfluxDB |
+| Node-RED | Docker | Espone l’anagrafica SQLite via HTTP e scrive la telemetria MQTT in InfluxDB |
+| SQLite | File montato in Node-RED | Anagrafica e configurazione dei sensori |
 | InfluxDB 2 | Docker | Database time-series |
 | Grafana | Docker | Consulta la telemetria in Explore tramite la datasource InfluxDB preconfigurata |
 
@@ -24,7 +26,7 @@ Simulatore Java (sul PC) ──MQTT──► Mosquitto ──► Node-RED ──
 docker-compose.yml        servizi Docker (Mosquitto, Node-RED, InfluxDB, Grafana)
 .env.example              modello per la configurazione locale
 README-SETUP.md           guida al primo avvio e alla verifica degli accessi
-config/farm.json          anagrafica di azienda, campi e sensori (condivisa da simulatore e Node-RED)
+database/database.sql     schema SQLite e dati demo per un database vuoto
 grafana/provisioning/     configurazione della datasource InfluxDB
 mosquitto/config/         configurazione del broker e regole ACL
 nodered/                  flow e settings di Node-RED (montati in /data)
@@ -72,7 +74,7 @@ Le porte sono pubblicate solo su `127.0.0.1`: i servizi sono raggiungibili dal p
 
 ## Avvio del simulatore Java
 
-Il simulatore gira sul PC. Prima di avviarlo, verifica che Mosquitto sia in esecuzione e che l'utente MQTT `simulator` sia configurato.
+Il simulatore gira sul PC. Prima di avviarlo, accertati che Node-RED abbia inizializzato SQLite e che Mosquitto sia attivo con l’utente MQTT `simulator`.
 
 **Da IntelliJ IDEA**, apri la radice della repository, sincronizza il progetto Maven e avvia **Smart Farm Simulator**. Questa configurazione carica il file `.env` della radice. Inserisci in `MQTT_USERNAME` e `MQTT_PASSWORD` le credenziali MQTT del simulatore.
 
@@ -85,7 +87,7 @@ mvn compile exec:java
 
 **Da VS Code**: pannello *Run and Debug* (Ctrl+Shift+D) → configurazione **"Smart Farm Simulator"** → ▶.
 
-All'avvio, la console mostra l'anagrafica caricata (`Farm registry loaded from ...` con un riepilogo per campo), poi `MQTT connection established` e le misure pubblicate. Se `config/farm.json` non è valido, il simulatore si ferma subito e indica l'errore. Usa **Ctrl+C** nel terminale o il pulsante di arresto dell'IDE per fermare il simulatore.
+All’avvio, la console mostra quanti campi e sensori sono stati letti dall’endpoint di Node-RED, poi la connessione MQTT e le misure pubblicate. Usa **Ctrl+C** nel terminale o il pulsante di arresto dell’IDE per fermare il simulatore.
 
 ### Configurazione
 
@@ -95,7 +97,8 @@ Il file `simulator/config/simulator.properties` viene letto all'avvio:
 |---|---|---|
 | `mqtt.broker.url` | `tcp://127.0.0.1:1883` | Indirizzo del broker (porta pubblicata da Docker) |
 | `mqtt.client.id` | `smartfarm-simulator` | Identificativo del client: deve essere unico sul broker |
-| `farm.config.path` | `../config/farm.json` | File dell'anagrafica. I percorsi relativi partono dalla cartella `simulator`, la directory di lavoro di tutte le modalità di avvio |
+| `nodered.base.url` | `http://127.0.0.1:1880` | URL di Node-RED raggiungibile dal PC |
+| `farm.id` | `1` | ID dell’azienda in SQLite |
 
 Il file viene letto dal disco a ogni avvio: dopo una modifica basta riavviare il simulatore, senza ricompilare. Si può passare un altro file di impostazioni come primo argomento.
 
@@ -107,46 +110,19 @@ Dalla cartella `simulator`:
 mvn test
 ```
 
-I test JUnit verificano l'anagrafica della demo (quattro colture, 31 sensori, due sonde di umidità a profondità diverse per campo) e che il caricamento rifiuti i file non validi: id duplicati o non utilizzabili nei topic, sonde di umidità senza profondità, chiavi sconosciute, coordinate fuori intervallo.
+I test JUnit verificano la lettura del contratto HTTP, la distinzione tra sensori di campo e meteo e la validazione di ID, coordinate, profondità e intervalli.
 
-## Anagrafica dell'azienda (`config/farm.json`)
+## Anagrafica SQLite
 
-Il file descrive l'azienda, la stazione meteo e i campi con i loro sensori. È l'unica fonte di questi dati: il simulatore lo legge all'avvio, Node-RED lo legge dalla cartella montata in sola lettura `/config`.
+Node-RED inizializza `database/smartfarm.db` a partire da `database/database.sql`. Su un database senza aziende, lo script crea **Smart Farm Demo** con quattro appezzamenti e 34 sensori. La US4 ne richiede 31: sette per campo più pioggia, radiazione solare e vento. La demo include anche luce, qualità dell’aria e neve. Ogni sensore ha un’unità e un `sampling_interval` in secondi. `sensor.field_id IS NULL` identifica i sensori della stazione meteo.
 
-```
-farm
-  id, name, location { lat, lon }
-  weatherStation
-    sensors [ { id, type } ]
-fields [
-  { id, name, crop, areaHa, location { lat, lon },
-    sensors [ { id, type, depthCm (solo per le sonde di umidità) } ] }
-]
-```
+L’endpoint `GET /api/farm/:id` restituisce l’azienda con i campi e i sensori. Per cambiare l’anagrafica, modifica le righe in SQLite e riavvia il simulatore, che rilegge l’endpoint all’avvio.
 
-La demo contiene quattro campi (`field-tomato`, `field-vine`, `field-maize`, `field-olive`) con sette sensori ciascuno e una stazione meteo con pioggia, radiazione solare e vento.
+## Telemetria MQTT
 
-| Tipo (`type`) | Dove | Note |
-|---|---|---|
-| `soil_moisture` | campo | due sonde per campo, `depthCm` obbligatorio |
-| `soil_temperature`, `air_temperature`, `air_humidity`, `soil_ph`, `soil_salinity` | campo | |
-| `rain`, `solar_radiation`, `wind_speed` | stazione meteo | |
+Il simulatore pubblica su `agriculture/<farm>/<field>/sensor/<type>/<id_sensor>`. `<farm>` è l’ID SQLite e `<field>` vale `weather` per i sensori meteo. Ogni messaggio JSON contiene `farmId`, `fieldId`, `sensorId`, `type`, `value`, `unit` e `timestamp` ISO 8601 UTC. Node-RED salva in InfluxDB il valore e il timestamp della misura.
 
-**Regole controllate al caricamento** (dal simulatore e da Node-RED):
-
-- gli id di azienda, campi e sensori usano solo lettere minuscole, cifre e trattini singoli (`tomato-soil-ph`), perché compaiono nei topic MQTT;
-- ogni id di campo e di sensore è unico in tutto il file; un sensore appartiene a un solo campo oppure alla stazione meteo;
-- i tipi usano lettere minuscole, cifre e `_`;
-- le coordinate sono nei limiti (latitudine ±90, longitudine ±180) e la superficie è positiva;
-- il simulatore rifiuta anche le chiavi sconosciute, per esempio un nome scritto male.
-
-**Aggiungere un campo o un sensore.** Modifica `config/farm.json` rispettando le regole, poi:
-
-1. esegui `mvn test` dalla cartella `simulator`: il test sulla demo segnala il numero di sensori cambiato, da aggiornare se la modifica è voluta;
-2. riavvia il simulatore;
-3. in Node-RED, nella scheda **Farm registry**, premi il pulsante del nodo **load at start-up** per ricaricare il file senza riavviare.
-
-In Node-RED l'anagrafica è disponibile a tutti i flow nel contesto globale: `global.get("farm")` contiene il file intero, `global.get("sensors")[id]` restituisce tipo, profondità, posizione (`field` o `weather`), campo e coltura di un sensore. Se il file non è valido, il nodo **validate and store registry** diventa rosso, il pannello Debug mostra gli errori e resta in uso l'anagrafica caricata in precedenza.
+I topic riservati per stato, configurazione e allarmi sono `agriculture/<farm>/status/<field>/<type>/<id_sensor>`, `agriculture/<farm>/config/<field>/<type>/<id_sensor>` e `agriculture/<farm>/alarm/<field>/<type>/<id_sensor>`.
 
 ## Arresto
 
@@ -168,7 +144,7 @@ In Node-RED l'anagrafica è disponibile a tutti i flow nel contesto globale: `gl
 | Log di InfluxDB | solo console (`docker compose logs influxdb`) | ❌ vedi sotto |
 | Utenti e dashboard di Grafana | volume `smart-farm_grafana-data` | ✅ |
 | Log di Grafana | volume `smart-farm_grafana-log` → `/var/log/grafana/grafana.log` | ✅ |
-| Anagrafica di azienda, campi e sensori | `config/farm.json` | ✅ |
+| Anagrafica di azienda, campi e sensori | `database/smartfarm.db` | ✅ |
 | Configurazione del simulatore | `simulator/config/` | ✅ |
 | Log del simulatore | `simulator/logs/simulator.log` (ignorato da Git) | ✅ |
 
@@ -196,9 +172,9 @@ Fermare il programma o container che la occupa, poi rilanciare `docker compose u
 
 **Il simulatore non si connette a Mosquitto.** Controlla `docker compose ps`, `docker compose logs mosquitto` e le credenziali MQTT del simulatore.
 
-**Il simulatore scrive `Simulator settings not found` o `Farm registry not found`.** Il messaggio indica il percorso cercato. Verifica che il simulatore parta dalla cartella `simulator` (le configurazioni di IntelliJ e VS Code lo fanno già) e che `farm.config.path` punti a `config/farm.json`.
+**Il simulatore scrive `Simulator settings not found`.** Avvialo dalla cartella `simulator` oppure passagli il percorso del file di impostazioni.
 
-**Il simulatore si ferma con un errore sull'anagrafica** (per esempio `Duplicate sensor id`). Il messaggio indica il campo o il sensore da correggere in `config/farm.json`.
+**Il simulatore si ferma con un errore sull’anagrafica.** Verifica `nodered.base.url`, `farm.id` e la risposta di `GET /api/farm/:id`. Per HTTP 404 controlla l’ID in SQLite. Per HTTP 503 controlla che **SQLite initialization** sia terminato.
 
 **Un container resta in `Restarting`.** Di solito c'è un errore nel file di configurazione: `docker compose logs <servizio>` indica file e riga.
 
@@ -206,5 +182,5 @@ Fermare il programma o container che la occupa, poi rilanciare `docker compose u
 
 - **US-01** comprende lo stack Docker Compose e l'avvio del simulatore sul PC.
 - **US-02** comprende autenticazione e ACL MQTT, token InfluxDB separati per scrittura e lettura e una chiave per cifrare le credenziali di Node-RED. La [guida al primo avvio](README-SETUP.md) descrive i controlli di accesso.
-- **US-03** comprende l'anagrafica di azienda, campi e sensori in `config/farm.json`, validata e caricata dal simulatore all'avvio e da Node-RED nel contesto globale, con test JUnit.
-- **US-04** comprende la telemetria della sonda simulata `temp-01`, consultabile in Grafana. Riavviare Node-RED può registrare di nuovo l'ultima misura con un nuovo orario.
+- **US-03** comprende l’anagrafica SQLite di azienda, campi e sensori. Node-RED la espone al simulatore tramite `GET /api/farm/:id`.
+- **US-04** comprende i 31 sensori richiesti, intervalli individuali in SQLite, telemetria identificabile su MQTT e salvataggio delle misure in InfluxDB.
